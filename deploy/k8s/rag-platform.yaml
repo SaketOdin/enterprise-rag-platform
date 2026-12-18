@@ -1,0 +1,87 @@
+# Kubernetes manifests for the stateless tiers. Postgres and Redis are expected to be
+# managed services (e.g. RDS/Cloud SQL with pgvector, ElastiCache/Memorystore).
+apiVersion: v1
+kind: Namespace
+metadata: { name: rag }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: rag-config, namespace: rag }
+data:
+  RAG_ENV: prod
+  RAG_VECTOR_BACKEND: postgres
+  RAG_CACHE_BACKEND: redis
+  RAG_QUEUE_BACKEND: redis
+  RAG_LLM_PROVIDER: claude
+  RAG_EMBEDDING_PROVIDER: voyage
+  RAG_OTEL_ENABLED: "true"
+---
+# Secrets (RAG_DATABASE_URL, RAG_REDIS_URL, ANTHROPIC_API_KEY, RAG_VOYAGE_API_KEY,
+# RAG_API_KEYS) live in `rag-secrets`, ideally synced from a secrets manager via
+# External Secrets Operator - never committed to git.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: rag-api, namespace: rag }
+spec:
+  replicas: 3
+  selector: { matchLabels: { app: rag-api } }
+  template:
+    metadata:
+      labels: { app: rag-api }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/port: "8000" }
+    spec:
+      securityContext: { runAsNonRoot: true }
+      containers:
+        - name: api
+          image: ghcr.io/saketodin/enterprise-rag-platform:latest
+          ports: [{ containerPort: 8000 }]
+          envFrom: [{ configMapRef: { name: rag-config } }, { secretRef: { name: rag-secrets } }]
+          resources:
+            requests: { cpu: 250m, memory: 256Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          readinessProbe: { httpGet: { path: /readyz, port: 8000 }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /healthz, port: 8000 }, periodSeconds: 10 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: rag-worker, namespace: rag }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: rag-worker } }
+  template:
+    metadata: { labels: { app: rag-worker } }
+    spec:
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: worker
+          image: ghcr.io/saketodin/enterprise-rag-platform:latest
+          command: ["python", "-m", "app.worker"]
+          envFrom: [{ configMapRef: { name: rag-config } }, { secretRef: { name: rag-secrets } }]
+          resources:
+            requests: { cpu: 500m, memory: 512Mi }
+            limits: { cpu: "2", memory: 1Gi }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: rag-api, namespace: rag }
+spec:
+  selector: { app: rag-api }
+  ports: [{ port: 80, targetPort: 8000 }]
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: { name: rag-api, namespace: rag }
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: rag-api }
+  minReplicas: 3
+  maxReplicas: 30
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 65 } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: rag-api, namespace: rag }
+spec:
+  minAvailable: 2
+  selector: { matchLabels: { app: rag-api } }

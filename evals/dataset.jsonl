@@ -1,0 +1,12 @@
+{"question": "How many days of paid annual leave do full-time employees get?", "expected_source": "employee_handbook.md", "expected_answer_contains": "24"}
+{"question": "How much annual leave can be carried forward?", "expected_source": "employee_handbook.md", "expected_answer_contains": "5"}
+{"question": "When is a medical certificate required for sick leave?", "expected_source": "employee_handbook.md", "expected_answer_contains": "2"}
+{"question": "How many days per week can I work remotely?", "expected_source": "employee_handbook.md", "expected_answer_contains": "3"}
+{"question": "What is the daily meal reimbursement limit during business travel?", "expected_source": "employee_handbook.md", "expected_answer_contains": "2,500"}
+{"question": "Which policy code covers international travel?", "expected_source": "employee_handbook.md", "expected_answer_contains": "EXP-104"}
+{"question": "What is the minimum password length?", "expected_source": "employee_handbook.md", "expected_answer_contains": "14"}
+{"question": "What does error PAY-5021 mean?", "expected_source": "incident_runbook.md", "expected_answer_contains": "timed out"}
+{"question": "What qualifies as a SEV1 incident?", "expected_source": "incident_runbook.md", "expected_answer_contains": "5%"}
+{"question": "How long does automatic database failover take?", "expected_source": "incident_runbook.md", "expected_answer_contains": "30 seconds"}
+{"question": "When must a postmortem be published?", "expected_source": "incident_runbook.md", "expected_answer_contains": "5 business days"}
+{"question": "Which feature flag enables the secondary acquirer?", "expected_source": "incident_runbook.md", "expected_answer_contains": "acquirer.secondary.enabled"}
