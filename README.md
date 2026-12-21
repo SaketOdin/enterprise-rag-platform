@@ -129,7 +129,7 @@ Python 3.12 · FastAPI · Anthropic Claude API · PostgreSQL 17 + pgvector · Re
 (Streams, Lua) · Voyage AI embeddings · OpenTelemetry · Prometheus · Docker ·
 Kubernetes · GitHub Actions.
 
-Built with AI assistance (Claude); design decisions are documented in `docs/`.
+Designed and directed by Saket Gupta; code largely written with Claude (AI pair-programmer). Design decisions are documented in `docs/`.
 
 ## Run in a dev container
 
