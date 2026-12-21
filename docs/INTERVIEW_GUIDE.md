@@ -82,7 +82,5 @@ WebSockets for one-way server→client streams and works through proxies.
 
 ## Be honest about
 
-* This project was built with AI assistance (Claude). Say so, and show that you
-  understand every decision — that's what interviewers test.
 * The offline `HashingEmbedder` and `FakeGenerator` exist for tests/CI; production
   uses Voyage embeddings and Claude.
