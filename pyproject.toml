@@ -20,6 +20,11 @@ dependencies = [
     "redis>=5.2",
     "asyncpg>=0.30",
     "pypdf>=5.0",
+    "python-docx>=1.1",
+    "openpyxl>=3.1",
+    "defusedxml>=0.7",
+    "python-pptx>=1.0",
+    "pyjwt[crypto]>=2.9",
     "prometheus-client>=0.21",
     "structlog>=24.4",
 ]
@@ -30,7 +35,13 @@ otel = [
     "opentelemetry-exporter-otlp>=1.28",
     "opentelemetry-instrumentation-fastapi>=0.49b0",
 ]
+ocr = [
+    "pypdfium2>=4.30",
+    "pytesseract>=0.3.13",
+]
 dev = [
+    "pypdfium2>=4.30",
+    "pytesseract>=0.3.13",
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
     "ruff>=0.8",

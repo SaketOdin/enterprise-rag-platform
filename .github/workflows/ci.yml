@@ -15,6 +15,7 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -e ".[dev]"
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr
       - name: Lint
         run: ruff check .
       - name: Type check
@@ -44,7 +45,11 @@ jobs:
       - name: Integration tests against real Postgres + Redis
         env:
           RAG_INTEGRATION: "1"
-        run: pytest -q tests/test_integration.py tests/test_versioning.py
+        run: pytest -q
+      - name: Retrieval quality gate on Postgres
+        env:
+          RAG_VECTOR_BACKEND: postgres
+        run: python -m evals.run_eval
 
   docker:
     runs-on: ubuntu-latest

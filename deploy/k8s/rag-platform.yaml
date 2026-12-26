@@ -14,6 +14,9 @@ data:
   RAG_QUEUE_BACKEND: redis
   RAG_LLM_PROVIDER: claude
   RAG_EMBEDDING_PROVIDER: voyage
+  RAG_OCR_PROVIDER: tesseract
+  # RAG_OIDC_ISSUER, RAG_OIDC_AUDIENCE, RAG_OIDC_CLIENT_ID, RAG_OIDC_TENANTS: company sign-in
+  # RAG_MONTHLY_BUDGET_USD: "200"
   RAG_OTEL_ENABLED: "true"
 ---
 # Secrets (RAG_DATABASE_URL, RAG_REDIS_URL, ANTHROPIC_API_KEY, RAG_VOYAGE_API_KEY,
@@ -59,7 +62,31 @@ spec:
           envFrom: [{ configMapRef: { name: rag-config } }, { secretRef: { name: rag-secrets } }]
           resources:
             requests: { cpu: 500m, memory: 512Mi }
-            limits: { cpu: "2", memory: 1Gi }
+            limits: { cpu: "2", memory: 2Gi }  # scanned pages need room
+---
+# Needs a ConfigMap `rag-sources` with sources.json (docs/SYNC.md). Suspended until you have one.
+apiVersion: batch/v1
+kind: CronJob
+metadata: { name: rag-sync, namespace: rag }
+spec:
+  schedule: "*/15 * * * *"
+  suspend: true
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        spec:
+          restartPolicy: Never
+          securityContext: { runAsNonRoot: true }
+          containers:
+            - name: sync
+              image: ghcr.io/saketodin/enterprise-rag-platform:latest
+              command: ["python", "-m", "app.sync"]
+              env: [{ name: RAG_SOURCES_FILE, value: /config/sources.json }]
+              envFrom: [{ configMapRef: { name: rag-config } }, { secretRef: { name: rag-secrets } }]
+              volumeMounts: [{ name: sources, mountPath: /config, readOnly: true }]
+          volumes: [{ name: sources, configMap: { name: rag-sources } }]
 ---
 apiVersion: v1
 kind: Service

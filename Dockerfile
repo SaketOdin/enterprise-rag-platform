@@ -5,11 +5,14 @@ WORKDIR /build
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 COPY pyproject.toml README.md ./
 COPY app ./app
-RUN pip wheel --wheel-dir /wheels ".[otel]"
+RUN pip wheel --wheel-dir /wheels ".[otel,ocr]"
 
 # ---- runtime stage ----
 FROM python:3.12-slim AS runtime
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1
+# Tesseract reads scanned PDFs. Other languages: add e.g. tesseract-ocr-hin and set RAG_OCR_LANGUAGES.
+RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr \
+  && rm -rf /var/lib/apt/lists/*
 RUN useradd --create-home --uid 10001 app
 WORKDIR /srv
 COPY --from=builder /wheels /wheels
