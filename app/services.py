@@ -58,13 +58,16 @@ class IngestionService:
         """Register a document and enqueue it. Returns (document, is_duplicate).
 
         Uploads are content-addressed per tenant: re-uploading identical bytes is a
-        no-op, which makes client retries safe (idempotency).
+        no-op, which makes client retries safe (idempotency). The exception is a document
+        whose ingestion failed: uploading it again starts a new attempt.
         """
         content_hash = hashlib.sha256(data).hexdigest()
         existing = await self._store.find_document_by_hash(tenant_id, content_hash)
-        if existing:
+        if existing and existing.status is not DocumentStatus.FAILED:
             return existing, True
-        doc = Document(tenant_id=tenant_id, filename=filename, content_hash=content_hash)
+        doc = existing or Document(tenant_id=tenant_id, filename=filename, content_hash=content_hash)
+        doc.status = DocumentStatus.QUEUED
+        doc.error = None
         await self._store.upsert_document(doc)
         await self._queue.enqueue(
             IngestJob(
@@ -82,7 +85,7 @@ class IngestionService:
         if doc is None:  # deleted while queued
             raise LookupError(f"document {job.document_id} no longer exists")
         doc.status = DocumentStatus.PROCESSING
-        await self._store.upsert_document(doc)
+        await self._save(doc)
 
         text = parse(job.filename, base64.b64decode(job.payload_b64))
         pieces = chunk_text(text, self._s.chunk_size_tokens, self._s.chunk_overlap_tokens)
@@ -103,12 +106,17 @@ class IngestionService:
         doc.status = DocumentStatus.READY
         doc.chunk_count = len(chunks)
         doc.error = None
-        await self._store.upsert_document(doc)
+        await self._save(doc)
         await bump_corpus_version(self._cache, job.tenant_id)
         CHUNKS_INDEXED.inc(len(chunks))
         INGEST_EVENTS.labels("success").inc()
         log.info("document_indexed", document_id=doc.id, tenant=job.tenant_id, chunks=len(chunks))
         return doc
+
+    async def _save(self, doc: Document) -> None:
+        """Never re-creates the row: a document deleted while it was processed stays deleted."""
+        if not await self._store.update_document(doc):
+            raise LookupError(f"document {doc.id} no longer exists")
 
     async def handle_failure(self, job: IngestJob, error: Exception) -> None:
         INGEST_EVENTS.labels("failure").inc()
@@ -122,7 +130,7 @@ class IngestionService:
         if doc:
             doc.status = DocumentStatus.FAILED
             doc.error = str(error)[:500]
-            await self._store.upsert_document(doc)
+            await self._store.update_document(doc)
         log.error("ingest_dead_lettered", document_id=job.document_id, error=str(error))
 
     async def delete(self, tenant_id: str, document_id: str) -> bool:

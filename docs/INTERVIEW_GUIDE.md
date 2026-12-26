@@ -49,8 +49,9 @@ Version number in the cache key. Any upload/delete increments it; old entries be
 unreachable instantly. O(1), no key scanning.
 
 **Q: How do you guarantee tenant isolation?**
-Tenant from API key (server-side), `tenant_id` on every query, Postgres Row-Level
-Security as a second wall, per-tenant cache keys and rate limits. Tested in
+Tenant from API key (server-side), `tenant_id` on every query, per-tenant cache keys and rate
+limits. Postgres Row-Level Security policies are defined as a second wall but not active until the
+app connects as a non-owner role and sets `app.tenant_id`. Tested in
 `tests/test_api.py::test_tenant_isolation`.
 
 **Q: How would you scale to 100M chunks?** (ARCHITECTURE §4)

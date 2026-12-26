@@ -17,7 +17,7 @@ evaluation-driven quality gates.
 | **Retrieval** | Hybrid search: pgvector HNSW (dense) + Postgres full-text (sparse), fused with Reciprocal Rank Fusion, de-duplicated |
 | **Generation** | Claude (`claude-opus-5-5`) with adaptive thinking, prompt caching, mandatory citations, SSE token streaming, server-side refusal fallback |
 | **Ingestion** | Async pipeline on Redis Streams consumer groups: at-least-once delivery, crash recovery (`XAUTOCLAIM`), retries, dead-letter queue, idempotent content-addressed uploads |
-| **Multi-tenancy** | Tenant resolved from API key, tenant-scoped storage, Postgres Row-Level Security, per-tenant rate limits and caches |
+| **Multi-tenancy** | Tenant resolved from API key, tenant-scoped storage, Postgres Row-Level Security policies (defined, not yet active), per-tenant rate limits and caches |
 | **Performance** | Redis answer cache with O(1) versioned invalidation; parallel dense+sparse search; stateless horizontally-scalable API |
 | **Safety** | Prompt-injection guardrails, XML-escaped untrusted context, PII redaction helper, upload size/type limits |
 | **Operability** | Prometheus metrics, OpenTelemetry traces (Jaeger), structured JSON logs with request IDs, liveness/readiness probes |
