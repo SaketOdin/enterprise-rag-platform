@@ -124,6 +124,10 @@ class JobQueue(Protocol):
     async def enqueue(self, job: IngestJob) -> None: ...
     async def consume(self, consumer: str, block_ms: int = 5000) -> tuple[str, IngestJob] | None: ...
     async def ack(self, message_id: str) -> None: ...
+    async def touch(self, message_id: str, consumer: str) -> None:
+        """Say that a slow job is still running, so no other worker takes it over."""
+        ...
+
     async def dead_letter(self, job: IngestJob, error: str) -> None: ...
 
 
@@ -143,6 +147,9 @@ class MemoryQueue:
         return job.document_id, job
 
     async def ack(self, message_id: str) -> None:
+        return None
+
+    async def touch(self, message_id: str, consumer: str) -> None:
         return None
 
     async def dead_letter(self, job: IngestJob, error: str) -> None:
@@ -197,6 +204,12 @@ class RedisStreamQueue:
 
     async def ack(self, message_id: str) -> None:
         await self._r.xack(self.STREAM, self.GROUP, message_id)
+
+    async def touch(self, message_id: str, consumer: str) -> None:
+        # Claiming our own message resets its idle time. JUSTID keeps the delivery count.
+        await self._r.xclaim(
+            self.STREAM, self.GROUP, consumer, min_idle_time=0, message_ids=[message_id], justid=True
+        )
 
     async def dead_letter(self, job: IngestJob, error: str) -> None:
         await self._r.xadd(self.DLQ, {"job": job.model_dump_json(), "error": error[:2000]})

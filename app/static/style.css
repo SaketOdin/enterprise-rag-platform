@@ -1,0 +1,53 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f6f7f6, #151817); --card: light-dark(#fff, #1e2321);
+  --text: light-dark(#1c2422, #e6ebe9); --soft: light-dark(#5a6764, #a0aeaa);
+  --line: light-dark(#dbe0de, #353d3a); --main: light-dark(#0b6b57, #5cc9ae);
+  --on-main: light-dark(#fff, #0c1f1a); --mark: light-dark(#fdf0c0, #4d4218);
+  --bad: light-dark(#a82a2a, #ff9d94);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+header { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; align-items: center; padding: .75rem 1.25rem;
+  background: var(--card); border-bottom: 1px solid var(--line); }
+h1 { font-size: 1.1rem; margin: 0; } h2 { font-size: 1.05rem; margin: 0 0 .75rem; }
+#account { margin-left: auto; color: var(--soft); overflow-wrap: anywhere; }
+main { max-width: 1200px; margin: 0 auto; padding: 1.25rem; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { background: none; border: 1px solid var(--line); border-radius: 8px; padding: .4rem .8rem; cursor: pointer; white-space: nowrap; }
+button:hover { border-color: var(--main); } button:disabled { opacity: .5; cursor: default; }
+button.primary { background: var(--main); color: var(--on-main); border-color: var(--main); }
+:focus-visible { outline: 2px solid var(--main); outline-offset: 2px; }
+nav button { border-color: transparent; } nav button[aria-current] { color: var(--main); font-weight: 600; }
+input, select, textarea { width: 100%; padding: .5rem; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+label { display: block; margin: .75rem 0 .25rem; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 1.25rem; margin-bottom: 1.25rem; }
+.narrow { max-width: 26rem; margin: 3rem auto; } .card form > button, .card > button.primary, #upload-form > button { margin-top: 1rem; }
+.hint { color: var(--soft); font-size: .9rem; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#message { margin: 1rem auto 0; max-width: 1160px; padding: .6rem 1rem; border: 1px solid var(--bad); color: var(--bad); border-radius: 8px; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+.split:has(#source:not([hidden])) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.asked { font-weight: 600; margin: 1.5rem 0 .5rem; overflow-wrap: anywhere; }
+.answer { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cite { padding: 0 .4rem; margin: 0 .1rem; font-size: .8rem; color: var(--main); }
+.sources { display: flex; flex-wrap: wrap; gap: .4rem; margin: .75rem 0; }
+.sources button { font-size: .85rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.rate { display: flex; gap: .4rem; align-items: center; font-size: .9rem; color: var(--soft); }
+#ask-form { display: flex; gap: .5rem; align-items: end; position: sticky; bottom: 0; padding: 1rem 0; background: var(--bg); }
+#source { position: sticky; top: 1rem; align-self: start; max-height: calc(100vh - 2rem); overflow: auto; }
+#close-source { float: right; } #source-name { overflow-wrap: anywhere; }
+#source-text p { white-space: pre-wrap; overflow-wrap: anywhere; padding: .5rem; border-radius: 6px; margin: 0; }
+#source-text p.found { background: var(--mark); }
+.scroll { overflow-x: auto; } table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: .5rem .75rem .5rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+td { overflow-wrap: anywhere; min-width: 5rem; } th { font-size: .85rem; color: var(--soft); }
+td button { font-size: .85rem; margin: 0 .25rem .25rem 0; } .bad { color: var(--bad); }
+dialog { color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 1.25rem; width: min(32rem, 92vw); }
+dialog::backdrop { background: #0008; } .actions { display: flex; justify-content: end; gap: .5rem; margin-top: 1rem; }
+@media (max-width: 800px) {
+  .split:has(#source:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
+  #source { order: -1; position: static; max-height: 60vh; }
+  #ask-form { flex-wrap: wrap; }
+}

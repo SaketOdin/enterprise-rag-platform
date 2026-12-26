@@ -62,9 +62,9 @@ async def test_memory_store_keyword_search_finds_exact_codes() -> None:
     store = MemoryStore()
     doc = (await store.register_upload("t", "f", "h")).document
     await store.publish(doc, [_chunk("1", "error PAY-5021 gateway timeout"), _chunk("2", "leave policy")])
-    hits = await store.keyword_search("t", "PAY-5021", 5)
+    hits = await store.keyword_search("t", "PAY-5021", 5, None)
     assert hits[0][0].id == "1"
-    assert await store.keyword_search("other-tenant", "PAY-5021", 5) == []
+    assert await store.keyword_search("other-tenant", "PAY-5021", 5, None) == []
 
 
 # ---------------------------------------------------------------- platform
@@ -96,7 +96,7 @@ async def test_failed_job_goes_to_dead_letter_queue() -> None:
         await svc.process(job)
     await svc.handle_failure(job, ValueError("Unsupported file type"))
     assert len(queue.dead) == 1
-    stored = await store.get_document("t", doc.id)
+    stored = await store.get_document("t", doc.id, None)
     assert stored is not None and stored.status == "failed"
 
 

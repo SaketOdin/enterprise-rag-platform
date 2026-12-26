@@ -1,12 +1,71 @@
-{"question": "How many days of paid annual leave do full-time employees get?", "expected_source": "employee_handbook.md", "expected_answer_contains": "24"}
-{"question": "How much annual leave can be carried forward?", "expected_source": "employee_handbook.md", "expected_answer_contains": "5"}
-{"question": "When is a medical certificate required for sick leave?", "expected_source": "employee_handbook.md", "expected_answer_contains": "2"}
-{"question": "How many days per week can I work remotely?", "expected_source": "employee_handbook.md", "expected_answer_contains": "3"}
-{"question": "What is the daily meal reimbursement limit during business travel?", "expected_source": "employee_handbook.md", "expected_answer_contains": "2,500"}
-{"question": "Which policy code covers international travel?", "expected_source": "employee_handbook.md", "expected_answer_contains": "EXP-104"}
-{"question": "What is the minimum password length?", "expected_source": "employee_handbook.md", "expected_answer_contains": "14"}
-{"question": "What does error PAY-5021 mean?", "expected_source": "incident_runbook.md", "expected_answer_contains": "timed out"}
-{"question": "What qualifies as a SEV1 incident?", "expected_source": "incident_runbook.md", "expected_answer_contains": "5%"}
-{"question": "How long does automatic database failover take?", "expected_source": "incident_runbook.md", "expected_answer_contains": "30 seconds"}
-{"question": "When must a postmortem be published?", "expected_source": "incident_runbook.md", "expected_answer_contains": "5 business days"}
-{"question": "Which feature flag enables the secondary acquirer?", "expected_source": "incident_runbook.md", "expected_answer_contains": "acquirer.secondary.enabled"}
+{"kind": "direct", "question": "How many days of paid annual leave do full-time employees get?", "expected_source": "employee_handbook.md", "expected_answer_contains": "24"}
+{"kind": "direct", "question": "How much annual leave can be carried forward?", "expected_source": "employee_handbook.md", "expected_answer_contains": "5 days"}
+{"kind": "direct", "question": "When is a medical certificate required for sick leave?", "expected_source": "employee_handbook.md", "expected_answer_contains": "2 consecutive"}
+{"kind": "direct", "question": "How many days per week can I work remotely?", "expected_source": "employee_handbook.md", "expected_answer_contains": "3 days"}
+{"kind": "direct", "question": "What is the daily meal reimbursement limit during business travel?", "expected_source": "employee_handbook.md", "expected_answer_contains": "2,500"}
+{"kind": "direct", "question": "Which policy code covers international travel?", "expected_source": "employee_handbook.md", "expected_answer_contains": "EXP-104"}
+{"kind": "direct", "question": "What is the minimum password length?", "expected_source": "employee_handbook.md", "expected_answer_contains": "14"}
+{"kind": "direct", "question": "What does error PAY-5021 mean?", "expected_source": "incident_runbook.md", "expected_answer_contains": "timed out"}
+{"kind": "direct", "question": "What qualifies as a SEV1 incident?", "expected_source": "incident_runbook.md", "expected_answer_contains": "5%"}
+{"kind": "direct", "question": "How long does automatic database failover take?", "expected_source": "incident_runbook.md", "expected_answer_contains": "30 seconds"}
+{"kind": "direct", "question": "When must a postmortem be published?", "expected_source": "incident_runbook.md", "expected_answer_contains": "5 business days"}
+{"kind": "direct", "question": "Which feature flag enables the secondary acquirer?", "expected_source": "incident_runbook.md", "expected_answer_contains": "acquirer.secondary.enabled"}
+{"kind": "direct", "question": "How many days of paid holiday do UK employees receive?", "expected_source": "leave_policy_uk.md", "expected_answer_contains": "28"}
+{"kind": "direct", "question": "How long is maternity leave in the UK?", "expected_source": "leave_policy_uk.md", "expected_answer_contains": "52 weeks"}
+{"kind": "direct", "question": "What is the paternity leave in the UK?", "expected_source": "leave_policy_uk.md", "expected_answer_contains": "2 weeks"}
+{"kind": "direct", "question": "When are contractor invoices paid?", "expected_source": "contractor_guide.md", "expected_answer_contains": "45 days"}
+{"kind": "direct", "question": "How long does a standard contract run for contractors?", "expected_source": "contractor_guide.md", "expected_answer_contains": "6 months"}
+{"kind": "direct", "question": "What is the nightly hotel limit in the United Kingdom?", "expected_source": "travel_policy.md", "expected_answer_contains": "180 GBP"}
+{"kind": "direct", "question": "When is premium economy allowed on flights?", "expected_source": "travel_policy.md", "expected_answer_contains": "8 hours"}
+{"kind": "direct", "question": "How long must service account secrets be?", "expected_source": "it_security_standard.md", "expected_answer_contains": "32 characters"}
+{"kind": "direct", "question": "What are the data classification levels?", "expected_source": "it_security_standard.md", "expected_answer_contains": "Restricted"}
+{"kind": "direct", "question": "How long does the probation period last?", "expected_source": "onboarding_checklist.md", "expected_answer_contains": "6 months"}
+{"kind": "direct", "question": "When do salary changes take effect?", "expected_source": "performance_reviews.md", "expected_answer_contains": "1 July"}
+{"kind": "direct", "question": "How long does an improvement plan run?", "expected_source": "performance_reviews.md", "expected_answer_contains": "60 days"}
+{"kind": "direct", "question": "What is the yearly training budget?", "expected_source": "benefits.md", "expected_answer_contains": "60,000"}
+{"kind": "direct", "question": "How much is the referral bonus?", "expected_source": "benefits.md", "expected_answer_contains": "50,000"}
+{"kind": "direct", "question": "What does ORD-3107 mean?", "expected_source": "orders_api_runbook.md", "expected_answer_contains": "stale"}
+{"kind": "direct", "question": "What does error ORD-3110 mean?", "expected_source": "orders_api_runbook.md", "expected_answer_contains": "validation"}
+{"kind": "direct", "question": "What does PAY-5043 mean?", "expected_source": "payments_faq.md", "expected_answer_contains": "declined"}
+{"kind": "direct", "question": "How long can a customer dispute a charge?", "expected_source": "payments_faq.md", "expected_answer_contains": "120 days"}
+{"kind": "direct", "question": "How long are security logs kept?", "expected_source": "data_retention.md", "expected_answer_contains": "1 year"}
+{"kind": "direct", "question": "How long are database backups kept?", "expected_source": "data_retention.md", "expected_answer_contains": "35 days"}
+{"kind": "direct", "question": "When is lunch served in the cafeteria?", "expected_source": "office_guide.md", "expected_answer_contains": "12:00"}
+{"kind": "direct", "question": "When is the yearly change freeze?", "expected_source": "release_process.md", "expected_answer_contains": "15 December"}
+{"kind": "direct", "question": "How many approvals does a hotfix need?", "expected_source": "release_process.md", "expected_answer_contains": "one approval"}
+{"kind": "paraphrase", "question": "How much vacation do I have each year in London?", "expected_source": "leave_policy_uk.md", "expected_answer_contains": "28"}
+{"kind": "paraphrase", "question": "Can I plug a USB stick into my work computer?", "expected_source": "it_security_standard.md", "expected_answer_contains": "blocked"}
+{"kind": "paraphrase", "question": "My notebook was stolen, what now?", "expected_source": "it_security_standard.md", "expected_answer_contains": "2 hours"}
+{"kind": "paraphrase", "question": "Do freelancers get paid time off?", "expected_source": "contractor_guide.md", "expected_answer_contains": "not entitled"}
+{"kind": "paraphrase", "question": "Can I fly business class?", "expected_source": "travel_policy.md", "expected_answer_contains": "vice president"}
+{"kind": "paraphrase", "question": "I lost the receipt for a taxi, can I still claim it?", "expected_source": "travel_policy.md", "expected_answer_contains": "1,000"}
+{"kind": "paraphrase", "question": "Does the company contribute to my retirement savings?", "expected_source": "benefits.md", "expected_answer_contains": "5 percent"}
+{"kind": "paraphrase", "question": "Are my kids covered by the medical insurance?", "expected_source": "benefits.md", "expected_answer_contains": "two children"}
+{"kind": "paraphrase", "question": "How soon will a buyer get their money back on their card?", "expected_source": "payments_faq.md", "expected_answer_contains": "5 to 7"}
+{"kind": "paraphrase", "question": "Can we deploy on a Friday?", "expected_source": "release_process.md", "expected_answer_contains": "director"}
+{"kind": "paraphrase", "question": "How do I undo a bad deployment of the orders service?", "expected_source": "orders_api_runbook.md", "expected_answer_contains": "rollback"}
+{"kind": "paraphrase", "question": "Where can I charge my electric car?", "expected_source": "office_guide.md", "expected_answer_contains": "chargers"}
+{"kind": "paraphrase", "question": "Can I come to the office on Saturday?", "expected_source": "office_guide.md", "expected_answer_contains": "Weekend"}
+{"kind": "paraphrase", "question": "How fast must we erase a client's data when they ask?", "expected_source": "data_retention.md", "expected_answer_contains": "30 days"}
+{"kind": "unanswerable", "question": "What is the capital of France?"}
+{"kind": "unanswerable", "question": "Who won the football world cup in 2022?"}
+{"kind": "unanswerable", "question": "How do I train a neural network?"}
+{"kind": "unanswerable", "question": "What is the share price of Acme?"}
+{"kind": "unanswerable", "question": "Who is the chief executive officer?"}
+{"kind": "unanswerable", "question": "Does the office have a swimming pool?"}
+{"kind": "unanswerable", "question": "What is the dress code?"}
+{"kind": "unanswerable", "question": "What does error PAY-9999 mean?"}
+{"kind": "unanswerable", "question": "How do I reset the coffee machine?"}
+{"kind": "unanswerable", "question": "Which programming language should I learn first?"}
+{"kind": "unanswerable", "question": "What is the company's policy on pets at work?"}
+{"kind": "unanswerable", "question": "How many customers does Acme have in Brazil?"}
+{"kind": "unanswerable", "question": "Is there a shuttle bus to the airport?"}
+{"kind": "unanswerable", "question": "What is the recipe for pancakes?"}
+{"kind": "restricted", "question": "What do engineers at level 4 earn per year?", "expected_source": "restricted_salary_bands.md", "expected_answer_contains": "2,700,000"}
+{"kind": "restricted", "question": "How is severance pay calculated?", "expected_source": "restricted_salary_bands.md", "expected_answer_contains": "one month"}
+{"kind": "restricted", "question": "How much do directors earn?", "expected_source": "restricted_salary_bands.md", "expected_answer_contains": "6,000,000"}
+{"kind": "follow_up", "question": "And in the United States?", "expected_source": "travel_policy.md", "expected_answer_contains": "220 USD", "history": [{"question": "What is the nightly hotel limit in India?", "answer": "9,000 INR"}]}
+{"kind": "follow_up", "question": "What about security logs?", "expected_source": "data_retention.md", "expected_answer_contains": "1 year", "history": [{"question": "How long are application logs kept?", "answer": "90 days"}]}
+{"kind": "follow_up", "question": "And for refunds to a wallet?", "expected_source": "payments_faq.md", "expected_answer_contains": "immediate", "history": [{"question": "How long do card refunds take?", "answer": "5 to 7 business days"}]}
+{"kind": "follow_up", "question": "What about paternity leave?", "expected_source": "leave_policy_uk.md", "expected_answer_contains": "2 weeks", "history": [{"question": "How long is maternity leave in the UK?", "answer": "Up to 52 weeks"}]}
+{"kind": "follow_up", "question": "And Restricted data?", "expected_source": "it_security_standard.md", "expected_answer_contains": "payment data", "history": [{"question": "Which data classification levels exist?", "answer": "Public, Internal, Confidential and Restricted"}]}

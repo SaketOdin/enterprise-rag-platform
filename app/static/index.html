@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Company knowledge</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>Company knowledge</h1>
+    <nav id="tabs" hidden>
+      <button data-tab="ask" aria-current="page">Ask</button>
+      <button data-tab="documents">Documents</button>
+      <button data-tab="admin" id="admin-tab" hidden>Admin</button>
+    </nav>
+    <div id="account" hidden><span id="who"></span> <button id="sign-out">Sign out</button></div>
+  </header>
+
+  <p id="message" role="alert" hidden></p>
+
+  <main id="sign-in" hidden>
+    <section class="card narrow">
+      <h2>Sign in</h2>
+      <button id="company-sign-in" class="primary" hidden>Sign in with your company account</button>
+      <form id="key-form">
+        <label for="key">Access key</label>
+        <input id="key" type="password" autocomplete="off" required>
+        <button class="primary">Continue</button>
+      </form>
+    </section>
+  </main>
+
+  <main id="ask" class="split" hidden>
+    <section>
+      <div id="conversation" aria-live="polite">
+        <p class="hint" id="empty">Ask a question about your company's documents.</p>
+      </div>
+      <form id="ask-form">
+        <label for="question" class="hidden">Your question</label>
+        <textarea id="question" rows="2" maxlength="4000" placeholder="Ask a question…" required></textarea>
+        <button class="primary" id="send">Ask</button>
+        <button type="button" id="new-chat">New chat</button>
+      </form>
+    </section>
+    <aside id="source" class="card" hidden>
+      <button id="close-source" aria-label="Close source">✕</button>
+      <h2 id="source-name"></h2>
+      <p id="source-info" class="hint"></p>
+      <div id="source-text"></div>
+    </aside>
+  </main>
+
+  <main id="documents" hidden>
+    <form id="upload-form" class="card" hidden>
+      <h2>Add or update a document</h2>
+      <label for="file">File</label>
+      <input id="file" type="file" required>
+      <label for="visible">Who can read it</label>
+      <select id="visible"></select>
+      <div id="other-groups" hidden>
+        <label for="groups">Group names, separated by commas</label>
+        <input id="groups" autocomplete="off">
+      </div>
+      <button class="primary">Upload</button>
+      <p class="hint">Uploading a changed file with the same name adds a new version. It keeps the
+        readers it has.</p>
+    </form>
+    <div class="scroll"><table>
+      <thead><tr><th>Name</th><th>Version</th><th>Status</th><th>Readers</th><th>Added</th><th></th></tr></thead>
+      <tbody id="document-rows"></tbody>
+    </table></div>
+    <p class="hint" id="no-documents" hidden>There are no documents that you can read yet.</p>
+  </main>
+
+  <main id="admin" hidden>
+    <section class="card"><h2>Cost this month</h2><p id="cost"></p>
+      <div class="scroll"><table>
+        <thead><tr><th>User</th><th>Questions</th><th>From cache</th><th>Cost</th></tr></thead>
+        <tbody id="usage-rows"></tbody></table></div></section>
+    <section class="card"><h2>Answers marked as not helpful</h2>
+      <div class="scroll"><table>
+        <thead><tr><th>When</th><th>User</th><th>Question</th><th>Answer</th><th>Comment</th></tr></thead>
+        <tbody id="feedback-rows"></tbody></table></div></section>
+    <section class="card"><h2>Activity</h2>
+      <div class="scroll"><table>
+        <thead><tr><th>When</th><th>User</th><th>Action</th><th>Details</th></tr></thead>
+        <tbody id="audit-rows"></tbody></table></div>
+      <button id="more-audit" hidden>Show older</button></section>
+  </main>
+
+  <dialog id="dialog"><form method="dialog"><h2 id="dialog-title"></h2><div id="dialog-body"></div>
+    <div class="actions"><button value="cancel" formnovalidate>Cancel</button>
+      <button value="ok" class="primary" id="dialog-ok">OK</button></div></form></dialog>
+</body>
+</html>
