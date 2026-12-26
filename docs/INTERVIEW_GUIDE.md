@@ -48,6 +48,10 @@ True exactly-once across systems is impractical; idempotency is the standard ans
 Version number in the cache key. Any upload/delete increments it; old entries become
 unreachable instantly. O(1), no key scanning.
 
+**Q: What happens when a document is updated?** (`app/versioning.py`, ADR 0003)
+Same filename + new content = next version. The worker switches versions in one transaction, so
+search sees the old or the new text, never both or neither. A late older version can't win.
+
 **Q: How do you guarantee tenant isolation?**
 Tenant from API key (server-side), `tenant_id` on every query, per-tenant cache keys and rate
 limits. Postgres Row-Level Security policies are defined as a second wall but not active until the

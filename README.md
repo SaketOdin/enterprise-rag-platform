@@ -17,6 +17,7 @@ evaluation-driven quality gates.
 | **Retrieval** | Hybrid search: pgvector HNSW (dense) + Postgres full-text (sparse), fused with Reciprocal Rank Fusion, de-duplicated |
 | **Generation** | Claude (`claude-opus-5-5`) with adaptive thinking, prompt caching, mandatory citations, SSE token streaming, server-side refusal fallback |
 | **Ingestion** | Async pipeline on Redis Streams consumer groups: at-least-once delivery, crash recovery (`XAUTOCLAIM`), retries, dead-letter queue, idempotent content-addressed uploads |
+| **Versioning** | An updated file replaces the old one in search only once it is ready; history is kept ([ADR 0003](docs/adr/0003-document-versions.md)) |
 | **Multi-tenancy** | Tenant resolved from API key, tenant-scoped storage, Postgres Row-Level Security policies (defined, not yet active), per-tenant rate limits and caches |
 | **Performance** | Redis answer cache with O(1) versioned invalidation; parallel dense+sparse search; stateless horizontally-scalable API |
 | **Safety** | Prompt-injection guardrails, XML-escaped untrusted context, PII redaction helper, upload size/type limits |
@@ -71,6 +72,8 @@ docker compose up --build
 curl -H "X-API-Key: dev-key" -F "file=@data/sample/employee_handbook.md" \
      http://localhost:8000/v1/documents
 
+# Changed the file? Upload it again under the same name: it becomes version 2.
+
 # Ask a question
 curl -H "X-API-Key: dev-key" -H "Content-Type: application/json" \
      -d '{"question": "How many days of annual leave do I get?"}' \
@@ -86,10 +89,12 @@ curl -N -H "X-API-Key: dev-key" -H "Content-Type: application/json" \
 
 | Method | Path | Description |
 |---|---|---|
-| `POST` | `/v1/documents` | Upload a file (`.pdf .md .txt .csv .json`). Returns `202` + document id; `200` if duplicate |
-| `GET` | `/v1/documents` | List the tenant's documents and their status |
+| `POST` | `/v1/documents` | Upload a file (`.pdf .md .txt .csv .json`). Returns `202` + document id; `200` if duplicate. A known filename with new content becomes its next version. Optional form fields: `replaces` (id, for a renamed file) or `new_document=true`; `409` if the name matches several documents |
+| `GET` | `/v1/documents` | List the tenant's documents and their status, without replaced versions |
 | `GET` | `/v1/documents/{id}` | Document status (`queued → processing → ready / failed`) |
-| `DELETE` | `/v1/documents/{id}` | Delete a document and its chunks; invalidates cached answers |
+| `GET` | `/v1/documents/{id}/versions` | The document's history, newest first |
+| `GET` | `/v1/documents/{id}/text` | The text of one version, including replaced ones |
+| `DELETE` | `/v1/documents/{id}` | Current version: delete the document and its whole history. Any other version: delete only that one. Invalidates cached answers |
 | `POST` | `/v1/query` | `{question, top_k?, stream?}` → answer + citations (JSON or SSE) |
 | `GET` | `/healthz` `/readyz` `/metrics` | Liveness, readiness (checks DB/Redis), Prometheus metrics |
 
@@ -99,6 +104,7 @@ curl -N -H "X-API-Key: dev-key" -H "Content-Type: application/json" \
 app/
   api.py            HTTP routes, auth, rate limiting
   services.py       Use-cases: ingestion + query orchestration
+  versioning.py     Rules for matching an upload to a document
   retrieval.py      Hybrid search + Reciprocal Rank Fusion
   llm.py            Claude streaming generator, grounded prompt
   embeddings.py     Voyage AI + offline hashing embedder

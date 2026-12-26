@@ -39,6 +39,7 @@ from app.observability import (
 )
 from app.retrieval import HybridRetriever
 from app.store.base import Store
+from app.versioning import UploadAction
 
 log = structlog.get_logger()
 MAX_ATTEMPTS = 3
@@ -54,21 +55,27 @@ class IngestionService:
         self._queue = queue
         self._cache = cache
 
-    async def submit(self, tenant_id: str, filename: str, data: bytes) -> tuple[Document, bool]:
-        """Register a document and enqueue it. Returns (document, is_duplicate).
+    async def submit(
+        self,
+        tenant_id: str,
+        filename: str,
+        data: bytes,
+        replaces: str | None = None,
+        new_document: bool = False,
+    ) -> tuple[Document, bool]:
+        """Register an upload and enqueue it. Returns (document, is_duplicate).
 
-        Uploads are content-addressed per tenant: re-uploading identical bytes is a
-        no-op, which makes client retries safe (idempotency). The exception is a document
-        whose ingestion failed: uploading it again starts a new attempt.
+        Re-uploading the newest content is a no-op, which makes client retries safe
+        (idempotency), unless its ingestion failed: then it starts a new attempt. Changed
+        content under a known filename becomes the document's next version.
         """
         content_hash = hashlib.sha256(data).hexdigest()
-        existing = await self._store.find_document_by_hash(tenant_id, content_hash)
-        if existing and existing.status is not DocumentStatus.FAILED:
-            return existing, True
-        doc = existing or Document(tenant_id=tenant_id, filename=filename, content_hash=content_hash)
-        doc.status = DocumentStatus.QUEUED
-        doc.error = None
-        await self._store.upsert_document(doc)
+        plan = await self._store.register_upload(
+            tenant_id, filename, content_hash, replaces, new_document
+        )
+        doc = plan.document
+        if plan.action is UploadAction.DUPLICATE:
+            return doc, True
         await self._queue.enqueue(
             IngestJob(
                 document_id=doc.id,
@@ -80,7 +87,8 @@ class IngestionService:
         return doc, False
 
     async def process(self, job: IngestJob) -> Document:
-        """Parse -> chunk -> embed -> index. Safe to retry: chunks are replaced atomically."""
+        """Parse -> chunk -> embed -> publish. Safe to retry: publishing is atomic, and until
+        then search keeps using the previous version."""
         doc = await self._store.get_document(job.tenant_id, job.document_id)
         if doc is None:  # deleted while queued
             raise LookupError(f"document {job.document_id} no longer exists")
@@ -89,7 +97,10 @@ class IngestionService:
 
         text = parse(job.filename, base64.b64decode(job.payload_b64))
         pieces = chunk_text(text, self._s.chunk_size_tokens, self._s.chunk_overlap_tokens)
-        embeddings = await self._embedder.embed_documents(pieces) if pieces else []
+        if not pieces:
+            # Publishing nothing would silently replace a good version with an empty one.
+            raise ValueError("No text found in the file (a scanned PDF needs OCR first)")
+        embeddings = await self._embedder.embed_documents(pieces)
         chunks = [
             Chunk(
                 tenant_id=job.tenant_id,
@@ -101,16 +112,14 @@ class IngestionService:
             )
             for i, (piece, emb) in enumerate(zip(pieces, embeddings, strict=True))
         ]
-        await self._store.replace_chunks(job.tenant_id, doc.id, chunks)
-
-        doc.status = DocumentStatus.READY
-        doc.chunk_count = len(chunks)
-        doc.error = None
-        await self._save(doc)
+        doc = await self._store.publish(doc, chunks)
         await bump_corpus_version(self._cache, job.tenant_id)
         CHUNKS_INDEXED.inc(len(chunks))
         INGEST_EVENTS.labels("success").inc()
-        log.info("document_indexed", document_id=doc.id, tenant=job.tenant_id, chunks=len(chunks))
+        log.info(
+            "document_indexed", document_id=doc.id, tenant=job.tenant_id, chunks=len(chunks),
+            version=doc.version, is_current=doc.is_current,
+        )
         return doc
 
     async def _save(self, doc: Document) -> None:

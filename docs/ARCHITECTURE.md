@@ -45,13 +45,13 @@ sequenceDiagram
     participant Q as Redis Stream
     participant W as Worker
     U->>A: POST /v1/documents (file)
-    A->>A: sha256(content) - dedupe per tenant
-    A->>DB: INSERT document (status=queued)
+    A->>A: sha256(content)
+    A->>DB: duplicate, or INSERT next version (status=queued)
     A->>Q: XADD ingest job
     A-->>U: 202 Accepted {document_id}
     W->>Q: XREADGROUP (or XAUTOCLAIM stale)
     W->>W: parse -> chunk -> embed (batched)
-    W->>DB: BEGIN; DELETE old chunks; INSERT chunks; COMMIT
+    W->>DB: BEGIN; un-mark old version; INSERT chunks as current; COMMIT
     W->>A: bump tenant corpus_version (cache invalidation)
     W->>Q: XACK
 ```
@@ -118,7 +118,12 @@ request. The API enqueues and returns `202 Accepted`; workers scale independentl
   expensive and stream entries should stay small. Kafka would replace Redis Streams
   when we need long retention/replay across many consumer types.
 
-### 3.4 Caching and O(1) invalidation
+### 3.4 Document versions
+A changed file with a known name becomes the next version of that document. The old version keeps
+answering until the new one is ready, then both switch in one transaction. See
+[ADR 0003](adr/0003-document-versions.md).
+
+### 3.5 Caching and O(1) invalidation
 Identical questions are common (onboarding, policy FAQs). Answers are cached in Redis
 under `answer:{tenant}:v{corpus_version}:{sha256(question)}`. When a tenant's corpus
 changes we `INCR corpus_version` — every old key becomes unreachable instantly and
@@ -127,7 +132,7 @@ A **semantic cache** (match on question *embedding* similarity) is the next step
 raises hit rate but risks returning an answer to a subtly different question, so it
 needs a high similarity threshold and evaluation first.
 
-### 3.5 Multi-tenancy
+### 3.6 Multi-tenancy
 * Every `Store` method takes `tenant_id`; every SQL query filters on it.
 * Postgres **Row-Level Security** policies are defined (`migrations/001_init.sql`) but not active yet: the app
   connects as the table owner, which is exempt. To enable them, connect as a non-owner role and set
@@ -135,11 +140,11 @@ needs a high similarity threshold and evaluation first.
 * Rate limits and cache keys are per tenant (noisy-neighbour protection).
 * Tenant is derived server-side from the API key — never from the request body.
 
-### 3.6 Rate limiting
+### 3.7 Rate limiting
 Token bucket implemented as a **Redis Lua script** so the read-modify-write is atomic
 across all API replicas. Returns `429` with `Retry-After`.
 
-### 3.7 LLM layer
+### 3.8 LLM layer
 * Model `claude-opus-5-5` with adaptive thinking and an `effort` knob to trade cost
   vs. quality per deployment.
 * **Prompt caching**: the system prompt is static and marked `cache_control`, so
@@ -153,7 +158,7 @@ across all API replicas. Returns `429` with `Retry-After`.
 * **Streaming (SSE)**: citations are sent first, then tokens — users see progress in
   ~1 s even when a full answer takes 5–10 s.
 
-### 3.8 Hexagonal architecture
+### 3.9 Hexagonal architecture
 Domain logic (`services.py`) depends on interfaces (`Store`, `Embedder`, `Generator`,
 `Cache`, `JobQueue`), wired in one place (`container.py`). That's why the full test
 suite runs **in-memory in ~2 s with no Docker and no API keys**, while production uses
@@ -180,7 +185,7 @@ bottleneck is LLM latency, so we scale on concurrency (async I/O) not cores.
 | Failure | Behaviour |
 |---|---|
 | Worker crashes mid-job | Message un-acked → reclaimed by another worker after 60 s → idempotent re-index |
-| Poison document | Fails 1–3 times → DLQ, document `failed` with error, other jobs unaffected |
+| Poison document | Fails 1–3 times → DLQ, document `failed` with error, other jobs unaffected; the previous version keeps answering |
 | Redis down | `/readyz` returns 503 → load balancer stops routing; queries can't be rate-limited/cached |
 | Postgres failover | Pool reconnects; in-flight requests fail fast with 500 and clients retry |
 | Claude 429/5xx | SDK retries with backoff; refusal → server-side fallback model |
