@@ -8,5 +8,6 @@ __pycache__/
 dist/
 build/
 .env
+sources.json
 .coverage
 htmlcov/

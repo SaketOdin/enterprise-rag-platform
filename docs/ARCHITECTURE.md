@@ -21,7 +21,7 @@ company uploads its documents and staff ask questions in natural language, getti
 
 ```mermaid
 flowchart LR
-    C[Client] -->|HTTPS + API key| LB[Load balancer]
+    C[Browser or client] -->|HTTPS + token or API key| LB[Load balancer]
     LB --> API1[API replica]
     LB --> API2[API replica]
     API1 & API2 -->|rate limit, answer cache,<br/>job queue| R[(Redis)]
@@ -45,13 +45,13 @@ sequenceDiagram
     participant Q as Redis Stream
     participant W as Worker
     U->>A: POST /v1/documents (file)
-    A->>A: sha256(content) - dedupe per tenant
-    A->>DB: INSERT document (status=queued)
+    A->>A: sha256(content)
+    A->>DB: duplicate, or INSERT next version (status=queued)
     A->>Q: XADD ingest job
     A-->>U: 202 Accepted {document_id}
     W->>Q: XREADGROUP (or XAUTOCLAIM stale)
     W->>W: parse -> chunk -> embed (batched)
-    W->>DB: BEGIN; DELETE old chunks; INSERT chunks; COMMIT
+    W->>DB: BEGIN; un-mark old version; INSERT chunks as current; COMMIT
     W->>A: bump tenant corpus_version (cache invalidation)
     W->>Q: XACK
 ```
@@ -68,21 +68,26 @@ sequenceDiagram
     U->>A: POST /v1/query {question, stream}
     A->>R: token bucket (Lua, atomic)
     A->>A: guardrails (prompt-injection check)
-    A->>R: GET answer:{tenant}:v{corpus_version}:{hash}
+    opt follow-up question
+        A->>L: rewrite as a complete question
+    end
+    A->>R: GET answer:{tenant}:v{corpus_version}:{hash of question + groups}
     alt cache hit
         R-->>A: cached answer
     else miss
         par dense
             A->>DB: ORDER BY embedding <=> q LIMIT 30 (HNSW)
         and sparse
-            A->>DB: ts_rank_cd(tsv, websearch_to_tsquery) LIMIT 30 (GIN)
+            A->>DB: ts_rank_cd(tsv, any word) LIMIT 30 (GIN)
         end
-        A->>A: Reciprocal Rank Fusion -> top 6
+        A->>A: Reciprocal Rank Fusion -> re-rank -> cut-off -> top 6
+        A->>DB: audit event
         A->>L: stream (cached system prompt + <documents>)
         L-->>A: tokens
         A->>R: SET answer (TTL 1h)
     end
     A-->>U: SSE: citations, tokens..., done
+    A->>DB: question log: cost, sources
 ```
 
 ## 3. Key design decisions
@@ -107,7 +112,7 @@ is the industry default. See `app/retrieval.py`.
 Parsing + embedding a 200-page PDF takes seconds to minutes — far too slow for an HTTP
 request. The API enqueues and returns `202 Accepted`; workers scale independently.
 * **At-least-once delivery**: consumer groups + `XACK`; a crashed worker's messages are
-  reclaimed with `XAUTOCLAIM` after 60 s.
+  reclaimed with `XAUTOCLAIM` after 60 s. A heartbeat protects slow jobs, such as long scans.
 * **Idempotency**: chunks are *replaced* inside a transaction, so processing the same
   job twice yields the same state.
 * **Retries + DLQ**: transient errors retry up to 3 times; permanent errors
@@ -118,28 +123,33 @@ request. The API enqueues and returns `202 Accepted`; workers scale independentl
   expensive and stream entries should stay small. Kafka would replace Redis Streams
   when we need long retention/replay across many consumer types.
 
-### 3.4 Caching and O(1) invalidation
+### 3.4 Document versions
+A changed file with a known name becomes the next version of that document. The old version keeps
+answering until the new one is ready, then both switch in one transaction. See
+[ADR 0003](adr/0003-document-versions.md).
+
+### 3.5 Caching and O(1) invalidation
 Identical questions are common (onboarding, policy FAQs). Answers are cached in Redis
-under `answer:{tenant}:v{corpus_version}:{sha256(question)}`. When a tenant's corpus
+under `answer:{tenant}:v{corpus_version}:{sha256(question + caller's groups)}`. When a tenant's corpus
 changes we `INCR corpus_version` — every old key becomes unreachable instantly and
 expires via TTL. No scans, no stale answers after a policy update.
 A **semantic cache** (match on question *embedding* similarity) is the next step; it
 raises hit rate but risks returning an answer to a subtly different question, so it
 needs a high similarity threshold and evaluation first.
 
-### 3.5 Multi-tenancy
+### 3.6 Multi-tenancy
 * Every `Store` method takes `tenant_id`; every SQL query filters on it.
 * Postgres **Row-Level Security** policies are defined (`migrations/001_init.sql`) but not active yet: the app
   connects as the table owner, which is exempt. To enable them, connect as a non-owner role and set
   `app.tenant_id` in every transaction.
 * Rate limits and cache keys are per tenant (noisy-neighbour protection).
-* Tenant is derived server-side from the API key — never from the request body.
+* Tenant is derived server-side from the token or API key — never from the request body.
 
-### 3.6 Rate limiting
+### 3.7 Rate limiting
 Token bucket implemented as a **Redis Lua script** so the read-modify-write is atomic
 across all API replicas. Returns `429` with `Retry-After`.
 
-### 3.7 LLM layer
+### 3.8 LLM layer
 * Model `claude-opus-5-5` with adaptive thinking and an `effort` knob to trade cost
   vs. quality per deployment.
 * **Prompt caching**: the system prompt is static and marked `cache_control`, so
@@ -153,10 +163,26 @@ across all API replicas. Returns `429` with `Retry-After`.
 * **Streaming (SSE)**: citations are sent first, then tokens — users see progress in
   ~1 s even when a full answer takes 5–10 s.
 
-### 3.8 Hexagonal architecture
-Domain logic (`services.py`) depends on interfaces (`Store`, `Embedder`, `Generator`,
+### 3.9 Permissions
+Each document lists the groups that can read it, and both searches filter on them. See
+[ADR 0004](adr/0004-document-permissions.md) and [sign-in](SIGN_IN.md).
+
+### 3.10 Re-ranking and refusing
+See [ADR 0005](adr/0005-reranking-and-cut-off.md).
+
+### 3.11 Activity and cost
+* `audit_events` records questions, uploads, reads, deletions and access changes. The question is recorded
+  before the answer is sent. Rows are removed after `RAG_ACTIVITY_RETENTION_DAYS` (365).
+* `query_log` holds one row per question with tokens, cost and feedback. An answer that the user cancels
+  is still counted, with estimated output tokens.
+* The monthly budget is checked before each paid call. Requests already running can go slightly over it.
+  Cached answers stay available. Voyage's costs are not included.
+* Emails, phone and card numbers are masked by pattern in both tables. This does not find names or addresses.
+
+### 3.12 Hexagonal architecture
+Domain logic (`services.py`, `answering.py`) depends on interfaces (`Store`, `Embedder`, `Generator`,
 `Cache`, `JobQueue`), wired in one place (`container.py`). That's why the full test
-suite runs **in-memory in ~2 s with no Docker and no API keys**, while production uses
+suite runs **in-memory in seconds with no Docker and no API keys**, while production uses
 Postgres/Redis/Claude — same code paths.
 
 ## 4. Capacity estimate (back-of-the-envelope)
@@ -180,11 +206,13 @@ bottleneck is LLM latency, so we scale on concurrency (async I/O) not cores.
 | Failure | Behaviour |
 |---|---|
 | Worker crashes mid-job | Message un-acked → reclaimed by another worker after 60 s → idempotent re-index |
-| Poison document | Fails 1–3 times → DLQ, document `failed` with error, other jobs unaffected |
+| Poison document | Fails 1–3 times → DLQ, document `failed` with error, other jobs unaffected; the previous version keeps answering |
 | Redis down | `/readyz` returns 503 → load balancer stops routing; queries can't be rate-limited/cached |
 | Postgres failover | Pool reconnects; in-flight requests fail fast with 500 and clients retry |
 | Claude 429/5xx | SDK retries with backoff; refusal → server-side fallback model |
 | Embedding API down | Ingestion retries, then DLQ; queries fail (can't embed question) → circuit breaker is a next step |
+| Reranker down | Search order is used, without the cut-off; `rag_rerank_failures_total` rises |
+| Sign-in provider down | Known signing keys keep working; the web page can't start new sign-ins |
 | Prompt injection in an uploaded doc | Escaped + labelled untrusted; model instructed never to follow it |
 
 ## 6. Observability
@@ -198,15 +226,16 @@ bottleneck is LLM latency, so we scale on concurrency (async I/O) not cores.
 
 ## 7. Quality: evaluation as a CI gate
 
-`evals/run_eval.py` ingests a fixed corpus and measures **Hit@5, MRR and answer
-accuracy** against a labelled question set. CI fails if Hit@5 drops below 0.8, so a
-change to chunking, embeddings or prompts can't silently degrade quality.
+`evals/run_eval.py` indexes 15 documents and asks 71 questions: direct, reworded, follow-up, without an
+answer, and confidential ones asked by someone without access. CI fails when a result is worse than the
+limits in that file, and on any leak. It runs in memory and on Postgres. With the offline fake model only
+search and refusals mean something; run it with real keys to judge answers.
+
+`python -m evals.from_feedback <tenant>` turns answers that users marked as bad into new cases.
 
 ## 8. Roadmap
 
-1. Cross-encoder re-ranking of the fused top-30 (bigger quality gain than tuning k).
-2. Semantic cache with a calibrated similarity threshold.
-3. Document-level ACLs (per-user permissions, not just per-tenant).
-4. Object storage for uploads; pre-signed upload URLs.
-5. Query rewriting / multi-query for conversational follow-ups.
-6. LLM-as-judge faithfulness evals on real traffic samples.
+1. Object storage for uploads; pre-signed upload URLs.
+2. Copy permissions from SharePoint and Drive instead of setting them per source.
+3. LLM-as-judge faithfulness evals on real traffic samples.
+4. Semantic cache with a calibrated similarity threshold.
