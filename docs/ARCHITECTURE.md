@@ -129,7 +129,9 @@ needs a high similarity threshold and evaluation first.
 
 ### 3.5 Multi-tenancy
 * Every `Store` method takes `tenant_id`; every SQL query filters on it.
-* Defence in depth: Postgres **Row-Level Security** policies (`migrations/001_init.sql`).
+* Postgres **Row-Level Security** policies are defined (`migrations/001_init.sql`) but not active yet: the app
+  connects as the table owner, which is exempt. To enable them, connect as a non-owner role and set
+  `app.tenant_id` in every transaction.
 * Rate limits and cache keys are per tenant (noisy-neighbour protection).
 * Tenant is derived server-side from the API key — never from the request body.
 

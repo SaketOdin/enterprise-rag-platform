@@ -34,6 +34,12 @@ class MemoryStore:
     async def upsert_document(self, doc: Document) -> None:
         self._docs[doc.id] = doc.model_copy()
 
+    async def update_document(self, doc: Document) -> bool:
+        if doc.id not in self._docs:
+            return False
+        self._docs[doc.id] = doc.model_copy()
+        return True
+
     async def get_document(self, tenant_id: str, document_id: str) -> Document | None:
         doc = self._docs.get(document_id)
         return doc.model_copy() if doc and doc.tenant_id == tenant_id else None
@@ -59,6 +65,8 @@ class MemoryStore:
 
     async def replace_chunks(self, tenant_id: str, document_id: str, chunks: list[Chunk]) -> None:
         async with self._lock:
+            if document_id not in self._docs:
+                raise LookupError(f"document {document_id} no longer exists")
             self._chunks[document_id] = [c for c in chunks if c.tenant_id == tenant_id]
 
     def _tenant_chunks(self, tenant_id: str) -> list[Chunk]:

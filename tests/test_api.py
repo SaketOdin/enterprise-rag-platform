@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import asyncio
+import threading
+
 from fastapi.testclient import TestClient
 
 from app.config import Settings
@@ -99,3 +102,44 @@ def test_rate_limit(settings: Settings) -> None:
         codes = [c.get("/v1/documents", headers=A).status_code for _ in range(4)]
     assert codes[:2] == [200, 200]
     assert 429 in codes[2:]
+
+
+def test_failed_document_can_be_uploaded_again(client: TestClient) -> None:
+    embedder = client.app.state.container.ingestion._embedder  # type: ignore[attr-defined]
+    working = embedder.embed_documents
+
+    async def down(_: list[str]) -> list[list[float]]:
+        raise RuntimeError("embedding service down")
+
+    embedder.embed_documents = down
+    first = upload(client, "key-a", "a.txt", b"Refunds are accepted within 30 days.")["document"]["id"]
+    assert wait_ready(client, "key-a", first)["status"] == "failed"
+    embedder.embed_documents = working
+    again = upload(client, "key-a", "a.txt", b"Refunds are accepted within 30 days.")
+    assert again["duplicate"] is False and again["document"]["id"] == first
+    doc = wait_ready(client, "key-a", first)
+    assert doc["status"] == "ready" and doc["error"] is None
+
+
+def test_document_deleted_while_processing_stays_deleted(client: TestClient) -> None:
+    embedder = client.app.state.container.ingestion._embedder  # type: ignore[attr-defined]
+    working = embedder.embed_documents
+    started, release = threading.Event(), threading.Event()
+
+    async def slow(texts: list[str]) -> list[list[float]]:
+        started.set()
+        while not release.is_set():  # noqa: ASYNC110 - set from the test thread
+            await asyncio.sleep(0.01)
+        return await working(texts)
+
+    embedder.embed_documents = slow
+    doc_id = upload(client, "key-a", "b.txt", b"Confidential salary data for everyone.")["document"]["id"]
+    assert started.wait(5)
+    assert client.delete(f"/v1/documents/{doc_id}", headers=A).status_code == 204
+    release.set()
+    embedder.embed_documents = working
+    other = upload(client, "key-a", "c.txt", b"Office hours are nine to five.")["document"]["id"]
+    wait_ready(client, "key-a", other)  # the worker is past the deleted document now
+    assert client.get(f"/v1/documents/{doc_id}", headers=A).status_code == 404
+    answer = client.post("/v1/query", headers=A, json={"question": "Who is the salary data for?"}).json()
+    assert doc_id not in [c["document_id"] for c in answer["citations"]]

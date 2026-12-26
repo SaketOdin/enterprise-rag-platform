@@ -2,8 +2,9 @@
 
 * Vectors: HNSW index with cosine distance (``vector_cosine_ops``).
 * Keywords: generated ``tsvector`` column with a GIN index, ranked by ``ts_rank_cd``.
-* Isolation: every query filters on ``tenant_id``; Row-Level Security policies in
-  ``migrations/001_init.sql`` enforce the same rule inside the database.
+* Isolation: every query filters on ``tenant_id``. ``migrations/001_init.sql`` also defines
+  Row-Level Security policies, but they are NOT active here: this store connects as the table
+  owner, which Postgres exempts, and does not set ``app.tenant_id``.
 """
 
 from __future__ import annotations
@@ -86,6 +87,16 @@ class PostgresStore:
             doc.chunk_count, doc.error, doc.created_at,
         )
 
+    async def update_document(self, doc: Document) -> bool:
+        result = await self.pool.execute(
+            """
+            UPDATE documents SET status=$3, chunk_count=$4, error=$5
+            WHERE tenant_id=$1 AND id=$2
+            """,
+            doc.tenant_id, doc.id, doc.status.value, doc.chunk_count, doc.error,
+        )
+        return result.endswith("1")
+
     async def get_document(self, tenant_id: str, document_id: str) -> Document | None:
         r = await self.pool.fetchrow(
             "SELECT * FROM documents WHERE tenant_id=$1 AND id=$2", tenant_id, document_id
@@ -114,6 +125,12 @@ class PostgresStore:
 
     async def replace_chunks(self, tenant_id: str, document_id: str, chunks: list[Chunk]) -> None:
         async with self.pool.acquire() as conn, conn.transaction():
+            # Lock the document so it cannot be deleted between this check and the inserts.
+            if not await conn.fetchval(
+                "SELECT 1 FROM documents WHERE tenant_id=$1 AND id=$2 FOR UPDATE",
+                tenant_id, document_id,
+            ):
+                raise LookupError(f"document {document_id} no longer exists")
             await conn.execute(
                 "DELETE FROM chunks WHERE tenant_id=$1 AND document_id=$2", tenant_id, document_id
             )
