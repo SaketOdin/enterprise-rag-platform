@@ -25,9 +25,7 @@ CREATE TABLE IF NOT EXISTS chunks (
     tsv         tsvector GENERATED ALWAYS AS (to_tsvector('english', text)) STORED
 );
 
--- Approximate nearest neighbour search (HNSW, cosine).
-CREATE INDEX IF NOT EXISTS chunks_embedding_hnsw
-    ON chunks USING hnsw (embedding vector_cosine_ops) WITH (m = 16, ef_construction = 64);
+-- The vector (HNSW) index is in 002_document_versions.sql.
 -- Full-text search for the keyword half of hybrid retrieval.
 CREATE INDEX IF NOT EXISTS chunks_tsv_gin ON chunks USING gin (tsv);
 CREATE INDEX IF NOT EXISTS chunks_tenant_doc_idx ON chunks (tenant_id, document_id);

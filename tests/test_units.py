@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from app.config import Settings
-from app.domain import Chunk, Document, IngestJob, ScoredChunk
+from app.domain import Chunk, IngestJob, ScoredChunk
 from app.embeddings import HashingEmbedder
 from app.guardrails import GuardrailViolation, check_prompt_injection, redact_pii
 from app.infra import MemoryCache, MemoryQueue, MemoryTokenBucket
@@ -60,10 +60,8 @@ def test_rrf_rewards_agreement_between_rankers() -> None:
 
 async def test_memory_store_keyword_search_finds_exact_codes() -> None:
     store = MemoryStore()
-    await store.upsert_document(Document(id="d", tenant_id="t", filename="f", content_hash="h"))
-    await store.replace_chunks(
-        "t", "d", [_chunk("1", "error PAY-5021 gateway timeout"), _chunk("2", "leave policy")]
-    )
+    doc = (await store.register_upload("t", "f", "h")).document
+    await store.publish(doc, [_chunk("1", "error PAY-5021 gateway timeout"), _chunk("2", "leave policy")])
     hits = await store.keyword_search("t", "PAY-5021", 5)
     assert hits[0][0].id == "1"
     assert await store.keyword_search("other-tenant", "PAY-5021", 5) == []

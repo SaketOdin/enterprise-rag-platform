@@ -44,7 +44,7 @@ jobs:
       - name: Integration tests against real Postgres + Redis
         env:
           RAG_INTEGRATION: "1"
-        run: pytest -q tests/test_integration.py
+        run: pytest -q tests/test_integration.py tests/test_versioning.py
 
   docker:
     runs-on: ubuntu-latest

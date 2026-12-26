@@ -6,7 +6,7 @@ import uuid
 from datetime import UTC, datetime
 from enum import StrEnum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 def new_id() -> str:
@@ -29,6 +29,15 @@ class Document(BaseModel):
     chunk_count: int = 0
     error: str | None = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    # Versions of one logical document share a family_id (the id of the first version).
+    family_id: str = ""
+    version: int = 1
+    is_current: bool = False  # the one version of the family that search uses
+
+    @model_validator(mode="after")
+    def _start_own_family(self) -> Document:
+        self.family_id = self.family_id or self.id
+        return self
 
 
 class Chunk(BaseModel):
@@ -57,6 +66,11 @@ class IngestJob(BaseModel):
 
 
 # ---------- API schemas ----------
+
+
+class DocumentText(BaseModel):
+    document: Document
+    chunks: list[str]  # in document order; neighbours may overlap slightly
 
 
 class QueryRequest(BaseModel):
