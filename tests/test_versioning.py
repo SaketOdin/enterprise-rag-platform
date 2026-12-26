@@ -3,66 +3,21 @@
 from __future__ import annotations
 
 import asyncio
-import os
-import uuid
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
 from pathlib import Path
 
 import asyncpg
 import pytest
 from fastapi.testclient import TestClient
 
-from app.config import Settings
 from app.domain import Chunk, Document
 from app.embeddings import HashingEmbedder
 from app.store.base import Store
-from app.store.memory import MemoryStore
 from app.store.postgres import PostgresStore
 from app.versioning import AmbiguousFilenameError, UploadAction
-from tests.conftest import upload, wait_ready
+from tests.conftest import DIM, needs_postgres, upload, wait_ready
 
 A = {"X-API-Key": "key-a"}
 B = {"X-API-Key": "key-b"}
-DIM = 64
-needs_postgres = pytest.mark.skipif(
-    os.getenv("RAG_INTEGRATION") != "1", reason="set RAG_INTEGRATION=1 to run"
-)
-
-
-# ---------------------------------------------------------------- storage
-
-
-@asynccontextmanager
-async def temporary_database() -> AsyncIterator[str]:
-    """A throwaway database, so these tests never touch existing data."""
-    dsn = Settings().database_url
-    name = f"rag_test_{uuid.uuid4().hex[:12]}"
-    admin = await asyncpg.connect(dsn)
-    await admin.execute(f"CREATE DATABASE {name}")
-    try:
-        yield dsn.rsplit("/", 1)[0] + "/" + name
-    finally:
-        await admin.execute(f"DROP DATABASE {name} WITH (FORCE)")
-        await admin.close()
-
-
-@pytest.fixture
-async def pg_dsn() -> AsyncIterator[str]:
-    async with temporary_database() as dsn:
-        yield dsn
-
-
-@pytest.fixture(params=["memory", pytest.param("postgres", marks=needs_postgres)])
-async def store(request: pytest.FixtureRequest) -> AsyncIterator[Store]:
-    if request.param == "memory":
-        yield MemoryStore()
-        return
-    async with temporary_database() as dsn:
-        pg = PostgresStore(dsn, DIM)
-        await pg.start()
-        yield pg
-        await pg.close()
 
 
 async def add(store: Store, name: str, text: str, **kwargs) -> Document:
@@ -81,8 +36,8 @@ async def publish(store: Store, doc: Document, text: str) -> Document:
 async def searchable(store: Store) -> set[str]:
     """What both halves of the hybrid search can see; they must always agree."""
     embedding = await HashingEmbedder(DIM).embed_query("leave")
-    dense = {c.text for c, _ in await store.vector_search("t", embedding, 10)}
-    sparse = {c.text for c, _ in await store.keyword_search("t", "leave", 10)}
+    dense = {c.text for c, _ in await store.vector_search("t", embedding, 10, None)}
+    sparse = {c.text for c, _ in await store.keyword_search("t", "leave", 10, None)}
     assert dense == sparse
     return dense
 
@@ -95,7 +50,7 @@ async def test_new_version_takes_over_only_when_published(store: Store) -> None:
     assert await searchable(store) == {"leave 24"}
     assert (await publish(store, v2, "leave 30")).is_current
     assert await searchable(store) == {"leave 30"}
-    assert [d.id for d in await store.list_documents("t")] == [v2.id]
+    assert [d.id for d in await store.list_documents("t", None)] == [v2.id]
     assert [(d.version, d.is_current) for d in await store.list_versions("t", v1.id)] == [
         (2, True), (1, False),
     ]
@@ -180,7 +135,7 @@ async def test_delete_never_brings_an_old_version_back(store: Store) -> None:
     assert not await store.delete_document("other-tenant", v3.id)
     assert await store.delete_document("t", v3.id)
     assert await searchable(store) == set()
-    assert await store.get_document("t", v2.id) is None
+    assert await store.get_document("t", v2.id, None) is None
     with pytest.raises(LookupError):
         await publish(store, v2, "leave 2")
 
@@ -207,7 +162,8 @@ async def test_migration_keeps_existing_documents(pg_dsn: str) -> None:
         await asyncio.gather(*(s.start() for s in stores))  # API and workers start together
         store = stores[0]
         assert await searchable(store) == {"leave 24"}
-        assert {d.id: d.is_current for d in await store.list_documents("t")} == {"old": True, "bad": False}
+        listed = {d.id: d.is_current for d in await store.list_documents("t", None)}
+        assert listed == {"old": True, "bad": False}
         v2 = await add(store, "a.md", "leave 30")
         assert (v2.family_id, v2.version) == ("old", 2)
         await publish(store, v2, "leave 30")

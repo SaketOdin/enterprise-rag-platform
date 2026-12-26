@@ -11,6 +11,14 @@ x-app-env: &app-env
   RAG_EMBEDDING_PROVIDER: ${RAG_EMBEDDING_PROVIDER:-hashing}
   RAG_VOYAGE_API_KEY: ${RAG_VOYAGE_API_KEY:-}
   RAG_API_KEYS: ${RAG_API_KEYS:-dev-key:acme,dev-key-2:globex}
+  RAG_OCR_PROVIDER: tesseract
+  RAG_PII_REDACTION: ${RAG_PII_REDACTION:-logs}
+  RAG_MONTHLY_BUDGET_USD: ${RAG_MONTHLY_BUDGET_USD:-0}
+  RAG_TENANT_BUDGETS: ${RAG_TENANT_BUDGETS:-}
+  RAG_OIDC_ISSUER: ${RAG_OIDC_ISSUER:-}
+  RAG_OIDC_AUDIENCE: ${RAG_OIDC_AUDIENCE:-}
+  RAG_OIDC_CLIENT_ID: ${RAG_OIDC_CLIENT_ID:-}
+  RAG_OIDC_TENANTS: ${RAG_OIDC_TENANTS:-}
   RAG_OTEL_ENABLED: "true"
   RAG_OTEL_ENDPOINT: http://jaeger:4317
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
@@ -34,6 +42,19 @@ services:
       api: { condition: service_started }  # api applies DB migrations on start
     deploy:
       replicas: 2
+
+  # Optional: docker compose --profile sync up. Needs sources.json, see docs/SYNC.md.
+  sync:
+    build: .
+    profiles: ["sync"]
+    command: ["python", "-m", "app.sync", "--every", "900"]
+    environment:
+      <<: *app-env
+      RAG_SOURCES_FILE: /config/sources.json
+    env_file: [{ path: .env, required: false }]  # the secrets that sources.json names
+    volumes: ["./sources.json:/config/sources.json:ro"]
+    depends_on:
+      api: { condition: service_healthy }
 
   postgres:
     image: pgvector/pgvector:pg17

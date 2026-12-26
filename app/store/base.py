@@ -1,10 +1,13 @@
 """Storage port. Every method is tenant-scoped: tenant isolation is enforced at the
-storage boundary, not left to callers."""
+storage boundary, not left to callers.
+
+Reads that serve a user also take ``access``: the groups that user can read as."""
 
 from __future__ import annotations
 
 from typing import Protocol
 
+from app.access import UNRESTRICTED, Access
 from app.domain import Chunk, Document
 from app.versioning import UploadPlan
 
@@ -21,6 +24,8 @@ class Store(Protocol):
         content_hash: str,
         replaces: str | None = None,
         new_document: bool = False,
+        access: Access = UNRESTRICTED,
+        allowed_groups: list[str] | None = None,
     ) -> UploadPlan:
         """Apply ``versioning.plan_upload`` and save its document, as one atomic step."""
         ...
@@ -29,14 +34,24 @@ class Store(Protocol):
         """Save status, chunk count and error of an existing document. False if it was deleted."""
         ...
 
-    async def get_document(self, tenant_id: str, document_id: str) -> Document | None: ...
+    async def get_document(
+        self, tenant_id: str, document_id: str, access: Access
+    ) -> Document | None: ...
     async def list_versions(self, tenant_id: str, document_id: str) -> list[Document]:
         """Every version of the document that ``document_id`` belongs to, newest first."""
         ...
 
     async def get_chunks(self, tenant_id: str, document_id: str) -> list[Chunk]: ...
-    async def list_documents(self, tenant_id: str, limit: int = 100) -> list[Document]:
+    async def list_documents(
+        self, tenant_id: str, access: Access, limit: int = 100
+    ) -> list[Document]:
         """Newest first, without versions that a newer one has replaced."""
+        ...
+
+    async def set_access(
+        self, tenant_id: str, document_id: str, allowed_groups: list[str]
+    ) -> Document | None:
+        """Change who can read a document: all of its versions, including one still in progress."""
         ...
 
     async def delete_document(self, tenant_id: str, document_id: str) -> bool:
@@ -50,7 +65,9 @@ class Store(Protocol):
         ...
 
     async def vector_search(
-        self, tenant_id: str, embedding: list[float], k: int
+        self, tenant_id: str, embedding: list[float], k: int, access: Access
     ) -> list[tuple[Chunk, float]]: ...
 
-    async def keyword_search(self, tenant_id: str, query: str, k: int) -> list[tuple[Chunk, float]]: ...
+    async def keyword_search(
+        self, tenant_id: str, query: str, k: int, access: Access
+    ) -> list[tuple[Chunk, float]]: ...

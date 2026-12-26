@@ -22,8 +22,12 @@ not scores: `Σ 1/(k + rank)`. Scores from cosine and BM25 are on different scal
 rank fusion avoids fragile normalisation.
 
 **Q: How do you know retrieval is good?** (`evals/run_eval.py`)
-Labelled question set; Hit@k (is the right source in the top k) and MRR (how high).
-It runs in CI as a quality gate.
+71 labelled questions: is the right source first, is it in the top 5, does it refuse when there is no
+answer, and does anything confidential leak? It runs in CI as a quality gate.
+
+**Q: What does a reranker add?** (`app/rerank.py`, ADR 0005)
+It reads question and chunk together, so it orders results better, and its 0–1 score allows a cut-off:
+refusals of unanswerable questions went from 0% to 86%, at the price of 14% wrong refusals.
 
 **Q: How do you stop hallucinations?** (`app/llm.py`)
 Answer only from provided documents, mandatory citations, explicit "I couldn't find
@@ -58,6 +62,10 @@ limits. Postgres Row-Level Security policies are defined as a second wall but no
 app connects as a non-owner role and sets `app.tenant_id`. Tested in
 `tests/test_api.py::test_tenant_isolation`.
 
+**Q: How do you stop people from seeing confidential documents?** (`app/access.py`, ADR 0004)
+Groups come from the verified sign-in token and are filtered inside the SQL search, not afterwards. They
+are also part of the cache key: otherwise one person's cached answer would leak to the next.
+
 **Q: How would you scale to 100M chunks?** (ARCHITECTURE §4)
 Partition by tenant, quantise vectors (`halfvec`/binary), read replicas for search,
 or move vectors to a dedicated vector DB behind the existing `Store` interface.
@@ -68,12 +76,12 @@ atomically inside Redis, avoiding race conditions without distributed locks.
 
 **Q: What's your biggest trade-off / what would you change?**
 File bytes travel through Redis — fine for a demo, but at scale I'd move uploads to
-object storage and queue only a pointer. Next quality win: a cross-encoder re-ranker.
+object storage and queue only a pointer.
 
 ## LLM engineering
 
 **Q: How do you control LLM cost?**
-Answer cache, prompt caching of the static system prompt, top-k limits on context,
+A monthly budget per company, answer cache, prompt caching of the static system prompt, top-k limits on context,
 `effort` setting per deployment, and not calling the LLM when retrieval is empty.
 
 **Q: What is prompt injection and how do you defend?** (`app/guardrails.py`, `app/llm.py`)
@@ -89,3 +97,5 @@ WebSockets for one-way server→client streams and works through proxies.
 
 * The offline `HashingEmbedder` and `FakeGenerator` exist for tests/CI; production
   uses Voyage embeddings and Claude.
+* The sign-in, SharePoint, Google Drive, Confluence and Voyage reranker code is tested against simulated
+  services, not yet against the real ones. The Voyage cut-off has not been measured.

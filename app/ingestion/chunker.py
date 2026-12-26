@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import re
 
+from app.ingestion.parsers import Section
+
 _SEPARATORS = [r"\n(?=#{1,6} )", r"\n\s*\n", r"(?<=[.!?])\s+", r"\s+"]
 
 
@@ -31,27 +33,47 @@ def _split(text: str, max_tokens: int, level: int = 0) -> list[str]:
     return out
 
 
-def chunk_text(text: str, chunk_size: int = 400, overlap: int = 60) -> list[str]:
+def _merge_locations(first: str, last: str) -> str:
+    """("page 3", "page 5") -> "pages 3-5"."""
+    if first == last or not (first and last):
+        return first or last
+    unit, _, start = first.rpartition(" ")
+    other, _, end = last.rpartition(" ")
+    if unit == other and start.isdigit() and end.isdigit():
+        return f"{unit}s {start}-{end}"
+    return f"{first} to {last}"
+
+
+def chunk_sections(
+    sections: list[Section], chunk_size: int = 400, overlap: int = 60
+) -> list[Section]:
+    """Pack sections into chunks. Each chunk's location covers every section it has text from."""
     if overlap >= chunk_size:
         raise ValueError("overlap must be smaller than chunk_size")
-    text = re.sub(r"[ \t]+", " ", text).strip()
-    if not text:
-        return []
+    pieces: list[Section] = []
+    for section in sections:
+        text = re.sub(r"[ \t]+", " ", section.text).strip()
+        if text:
+            pieces.extend(Section(p, section.location) for p in _split(text, chunk_size))
 
-    pieces = _split(text, chunk_size)
-    chunks: list[str] = []
-    window: list[str] = []
+    chunks: list[Section] = []
+    window: list[Section] = []
     window_tokens = 0
 
+    def flush() -> None:
+        text = " ".join(p.text for p in window).strip()
+        if text:
+            chunks.append(Section(text, _merge_locations(window[0].location, window[-1].location)))
+
     for piece in pieces:
-        t = approx_tokens(piece)
+        t = approx_tokens(piece.text)
         if window and window_tokens + t > chunk_size:
-            chunks.append(" ".join(window).strip())
+            flush()
             # Carry the tail of the previous window forward as overlap.
-            carried: list[str] = []
+            carried: list[Section] = []
             carried_tokens = 0
             for prev in reversed(window):
-                pt = approx_tokens(prev)
+                pt = approx_tokens(prev.text)
                 if carried_tokens + pt > overlap:
                     break
                 carried.insert(0, prev)
@@ -59,7 +81,10 @@ def chunk_text(text: str, chunk_size: int = 400, overlap: int = 60) -> list[str]
             window, window_tokens = carried, carried_tokens
         window.append(piece)
         window_tokens += t
-
     if window:
-        chunks.append(" ".join(window).strip())
-    return [c for c in chunks if c]
+        flush()
+    return chunks
+
+
+def chunk_text(text: str, chunk_size: int = 400, overlap: int = 60) -> list[str]:
+    return [c.text for c in chunk_sections([Section(text)], chunk_size, overlap)]

@@ -24,7 +24,7 @@ are searched.
 * **Going back**: uploading earlier content again creates a new version with it.
 * **Deleting** the current version deletes the whole document, so old content never comes back.
   Deleting any other version removes only that one.
-* **Files without text** (scanned PDFs) now fail, instead of replacing a good version with nothing.
+* **Files without text** (such as scanned PDFs when OCR is off) now fail, instead of replacing a good version with nothing.
 
 ## Consequences
 * (+) Answers follow the latest document, and `/versions` and `/text` show what it used to say.

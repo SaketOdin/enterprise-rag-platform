@@ -19,6 +19,9 @@ GENERATION_LATENCY = Histogram(
 CACHE_EVENTS = Counter("rag_answer_cache_total", "Answer cache lookups", ["result"])
 INGEST_EVENTS = Counter("rag_ingest_jobs_total", "Ingestion jobs", ["result"])
 CHUNKS_INDEXED = Counter("rag_chunks_indexed_total", "Chunks written to the index")
+RERANK_FAILURES = Counter("rag_rerank_failures_total", "Reranker calls that failed (search order was used)")
+LLM_TOKENS = Counter("rag_llm_tokens_total", "Tokens sent to and received from the LLM", ["kind"])
+LLM_COST = Counter("rag_llm_cost_usd_total", "Estimated LLM cost in USD")
 RATE_LIMITED = Counter("rag_rate_limited_total", "Requests rejected by rate limiter")
 
 

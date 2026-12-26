@@ -11,6 +11,7 @@ from contextlib import asynccontextmanager, suppress
 import structlog
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from app.api import router
@@ -22,6 +23,8 @@ from app.observability import (
     configure_logging,
     configure_tracing,
 )
+from app.web import STATIC
+from app.web import router as web_router
 from app.worker import run_worker
 
 log = structlog.get_logger()
@@ -58,6 +61,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.include_router(router)
+    app.include_router(web_router)
+    app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
     if settings.otel_enabled:
         configure_tracing(app, settings.service_name, settings.otel_endpoint)
